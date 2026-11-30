@@ -244,6 +244,46 @@ prueba('T-11', 'Operar un turno inexistente se rechaza', static function () use 
     );
 });
 
+prueba('T-12', 'Un operador no puede mover el turno de otro', static function () use ($operadoresIds): void {
+    $operador2Id = $operadoresIds['operador2'];
+    $operador3Id = $operadoresIds['operador3'];
+    $adminId = $operadoresIds['admin'];
+
+    $ajeno = turno_activo_de($operador2Id);
+    check($ajeno !== null && $ajeno['folio'] === 'ASE-002', 'operador2 debe tener ASE-002 activo.');
+    $turnoId = (int) $ajeno['id'];
+
+    $mensaje = '';
+    try {
+        cambiar_estado($turnoId, 'en_atencion', $operador3Id);
+    } catch (ReglaNegocioException $e) {
+        $mensaje = $e->getMessage();
+    }
+    check(
+        str_starts_with($mensaje, 'Ese turno lo está atendiendo otro operador'),
+        'operador3 no debe poder atender el turno de operador2.'
+    );
+
+    foreach (['atendido', 'cancelado'] as $destino) {
+        debe_rechazar(
+            static fn() => cambiar_estado($turnoId, $destino, $operador3Id),
+            "operador3 no debe poder pasar a {$destino} el turno de operador2."
+        );
+    }
+    debe_rechazar(
+        static fn() => cambiar_estado($turnoId, 'en_atencion', $adminId),
+        'El admin no debe poder atender el turno de otro operador.'
+    );
+    check(find_turno($turnoId)['estado'] === 'llamado', 'ASE-002 debe seguir en llamado tras los rechazos.');
+
+    $cancelado = cambiar_estado($turnoId, 'cancelado', $adminId, 'Cancelado por administración');
+    check($cancelado['estado'] === 'cancelado', 'El admin sí debe poder cancelar el turno de otro operador.');
+
+    $stmt = db()->prepare("SELECT operador_id FROM atenciones WHERE turno_id = :id AND estado_nuevo = 'cancelado'");
+    $stmt->execute([':id' => $turnoId]);
+    check((int) $stmt->fetchColumn() === $adminId, 'La bitácora debe registrar al admin como quien canceló.');
+});
+
 prueba('T-13', 'Cola vacía no genera error', static function () use ($operadoresIds): void {
     $adminId = $operadoresIds['admin'];
 
@@ -255,6 +295,33 @@ prueba('T-13', 'Cola vacía no genera error', static function () use ($operadore
     // Con la cola completamente vacía, llamar_siguiente debe devolver null sin lanzar excepción
     $resultado = llamar_siguiente($adminId, 1);
     check($resultado === null, 'llamar_siguiente() debe devolver null cuando la cola está vacía.');
+});
+
+prueba('T-14', 'Login incorrecto se rechaza y bloquea al quinto intento', static function (): void {
+    $_SESSION = [];
+
+    check(verificar_credenciales('admin', 'ClaveMala') === null, 'Una contraseña incorrecta no debe iniciar sesión.');
+    check(verificar_credenciales('nadie', 'Admin2026!') === null, 'Un usuario que no existe no debe iniciar sesión.');
+    check(verificar_credenciales('admin', 'Admin2026!') !== null, 'Las credenciales correctas sí deben validar.');
+
+    for ($intento = 1; $intento <= LOGIN_INTENTOS_MAXIMOS - 1; $intento++) {
+        registrar_intento_fallido();
+        check(!login_bloqueado(), "No debe bloquear en el intento {$intento}.");
+    }
+
+    registrar_intento_fallido();
+    check(login_bloqueado(), 'Debe bloquear al quinto intento fallido.');
+    $restantes = segundos_bloqueo_restantes();
+    check($restantes > 0 && $restantes <= LOGIN_SEGUNDOS_BLOQUEO, 'El bloqueo debe durar como máximo 60 segundos.');
+
+    $_SESSION['bloqueado_hasta'] = time() - 1;
+    check(!login_bloqueado(), 'El bloqueo debe terminar al pasar el tiempo.');
+
+    registrar_intento_fallido();
+    limpiar_intentos_login();
+    check(!isset($_SESSION['intentos_login']) && !isset($_SESSION['bloqueado_hasta']), 'Entrar bien debe limpiar los intentos.');
+
+    $_SESSION = [];
 });
 
 prueba('T-15', 'Prefijo repetido o inválido se rechaza', static function (): void {
