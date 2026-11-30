@@ -117,6 +117,26 @@ function llamar_siguiente(int $operadorId, int $ventanilla, ?int $servicioId = n
     return find_turno($turnoId);
 }
 
+function validar_dueno_turno(array $turno, int $operadorId, string $nuevoEstado): void
+{
+    $duenoId = $turno['operador_id'] === null ? null : (int) $turno['operador_id'];
+    if ($duenoId === null || $duenoId === $operadorId) {
+        return;
+    }
+
+    $operador = find_operador($operadorId);
+    $esAdmin = $operador !== null && $operador['rol'] === 'admin';
+    if ($esAdmin && $nuevoEstado === 'cancelado') {
+        return;
+    }
+
+    $mensaje = 'Ese turno lo está atendiendo otro operador.';
+    if ($esAdmin) {
+        $mensaje .= ' Como administrador solo puedes cancelarlo.';
+    }
+    throw new ReglaNegocioException($mensaje);
+}
+
 // Cambia el estado de un turno validando existencia, transiciones permitidas y concurrencia.
 function cambiar_estado(int $turnoId, string $nuevoEstado, int $operadorId, ?string $motivo = null): array
 {
@@ -125,6 +145,8 @@ function cambiar_estado(int $turnoId, string $nuevoEstado, int $operadorId, ?str
     if ($turno === null) {
         throw new ReglaNegocioException('El turno no existe');
     }
+
+    validar_dueno_turno($turno, $operadorId, $nuevoEstado);
 
     $estadoActual = (string) $turno['estado'];
 
