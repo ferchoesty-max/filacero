@@ -35,9 +35,39 @@ function verificar_credenciales(string $usuario, string $password): ?array
     return password_verify($password, (string) $operador['password_hash']) ? $operador : null;
 }
 
+const LOGIN_INTENTOS_MAXIMOS = 5;
+const LOGIN_SEGUNDOS_BLOQUEO = 60;
+
+function segundos_bloqueo_restantes(): int
+{
+    $hasta = (int) ($_SESSION['bloqueado_hasta'] ?? 0);
+    return max(0, $hasta - time());
+}
+
+function login_bloqueado(): bool
+{
+    return segundos_bloqueo_restantes() > 0;
+}
+
+function registrar_intento_fallido(): void
+{
+    $intentos = (int) ($_SESSION['intentos_login'] ?? 0) + 1;
+    if ($intentos >= LOGIN_INTENTOS_MAXIMOS) {
+        $_SESSION['bloqueado_hasta'] = time() + LOGIN_SEGUNDOS_BLOQUEO;
+        $intentos = 0;
+    }
+    $_SESSION['intentos_login'] = $intentos;
+}
+
+function limpiar_intentos_login(): void
+{
+    unset($_SESSION['intentos_login'], $_SESSION['bloqueado_hasta']);
+}
+
 function iniciar_sesion(array $operador): void
 {
     session_regenerate_id(true);
+    limpiar_intentos_login();
     $_SESSION['operador'] = [
         'id' => (int) $operador['id'],
         'nombre' => (string) $operador['nombre'],
