@@ -15,12 +15,15 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $usuario = input_string($_POST, 'usuario', 40);
     $password = isset($_POST['password']) && is_string($_POST['password']) ? $_POST['password'] : '';
 
-    if ($usuario === '' || $password === '') {
+    if (login_bloqueado()) {
+        $error = null;
+    } elseif ($usuario === '' || $password === '') {
         $error = 'Escribe tu usuario y contraseña.';
     } else {
         $operador = verificar_credenciales($usuario, $password);
         if ($operador === null) {
-            $error = 'Usuario o contraseña incorrectos.';
+            registrar_intento_fallido();
+            $error = login_bloqueado() ? null : 'Usuario o contraseña incorrectos.';
         } else {
             iniciar_sesion($operador);
             set_flash('Bienvenido, ' . $operador['nombre'] . '. Estás en la Ventanilla ' . $operador['ventanilla'] . '.');
@@ -28,6 +31,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         }
     }
 }
+
+$segundosBloqueo = segundos_bloqueo_restantes();
 
 $pageTitle = 'Acceso de operadores';
 $input = 'w-full rounded-xl border border-slate-300 bg-white px-4 py-3 outline-none focus:border-indigo-600 focus:ring-2 focus:ring-indigo-200';
@@ -37,7 +42,12 @@ require dirname(__DIR__) . '/src/views/header.php';
   <p class="text-indigo-600 font-bold text-xs uppercase tracking-widest">Acceso restringido</p>
   <h1 class="text-3xl font-extrabold mt-1 mb-6">Entrar al panel</h1>
 
-  <?php if ($error !== null): ?>
+  <?php if ($segundosBloqueo > 0): ?>
+    <div role="alert" class="rounded-xl border border-amber-200 bg-amber-50 text-amber-800 p-4 mb-5">
+      <p class="font-semibold">Demasiados intentos. Espera <?= e($segundosBloqueo) ?> <?= $segundosBloqueo === 1 ? 'segundo' : 'segundos' ?>.</p>
+      <p class="text-sm mt-1">Por seguridad el acceso se pausó un momento. Recarga la página cuando termine el tiempo.</p>
+    </div>
+  <?php elseif ($error !== null): ?>
     <p role="alert" class="rounded-xl border border-rose-200 bg-rose-50 text-rose-800 font-semibold p-4 mb-5"><?= e($error) ?></p>
   <?php endif; ?>
 
@@ -51,7 +61,11 @@ require dirname(__DIR__) . '/src/views/header.php';
       <label class="block font-bold text-sm mb-2" for="password">Contraseña</label>
       <input id="password" name="password" type="password" class="<?= $input ?>" autocomplete="current-password" required>
     </div>
-    <button type="submit" class="w-full bg-indigo-600 hover:bg-indigo-700 text-white font-semibold px-4 py-2.5 rounded-xl transition">Entrar</button>
+    <button
+      type="submit"
+      class="w-full bg-indigo-600 hover:bg-indigo-700 text-white font-semibold px-4 py-2.5 rounded-xl transition cursor-pointer">
+      Entrar
+    </button>
   </form>
 </main>
 <?php require dirname(__DIR__) . '/src/views/footer.php'; ?>
