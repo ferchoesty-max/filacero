@@ -70,6 +70,29 @@ function find_turno(int $id): ?array
     return $stmt->fetch() ?: null;
 }
 
+function personas_antes(array $turno): int
+{
+    if ($turno['estado'] !== 'pendiente') {
+        return 0;
+    }
+
+    $stmt = db()->prepare(
+        'SELECT COUNT(*)
+           FROM turnos
+          WHERE servicio_id = :servicio_id
+            AND fecha = :fecha
+            AND estado = :estado
+            AND id < :id'
+    );
+    $stmt->execute([
+        ':servicio_id' => $turno['servicio_id'],
+        ':fecha'       => $turno['fecha'],
+        ':estado'      => 'pendiente',
+        ':id'          => $turno['id'],
+    ]);
+    return (int) $stmt->fetchColumn();
+}
+
 function cola_pendiente(?int $servicioId = null): array
 {
     $sql = "SELECT t.*,
