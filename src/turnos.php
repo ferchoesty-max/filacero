@@ -27,14 +27,13 @@ function emitir_turno(int $servicioId, ?string $momento = null): array
         $stmt->execute([':servicio_id' => $servicioId, ':fecha' => $fecha]);
         $consecutivo = (int) $stmt->fetchColumn();
 
+        $usado = $pdo->prepare('SELECT COUNT(*) FROM turnos WHERE fecha = :fecha AND folio = :folio');
         $folio = sprintf('%s-%03d', $servicio['prefijo'], $consecutivo);
-
-        $stmt = $pdo->prepare('SELECT COUNT(*) FROM turnos WHERE fecha = :fecha AND folio = :folio');
-        $stmt->execute([':fecha' => $fecha, ':folio' => $folio]);
-        if ((int) $stmt->fetchColumn() > 0) {
-            throw new ReglaNegocioException(
-                'No se pudo generar el folio ' . $folio . ' porque ya se usó hoy. Avisa al personal.'
-            );
+        $usado->execute([':fecha' => $fecha, ':folio' => $folio]);
+        while ((int) $usado->fetchColumn() > 0) {
+            $consecutivo++;
+            $folio = sprintf('%s-%03d', $servicio['prefijo'], $consecutivo);
+            $usado->execute([':fecha' => $fecha, ':folio' => $folio]);
         }
 
         $stmt = $pdo->prepare(
