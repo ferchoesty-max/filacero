@@ -8,6 +8,13 @@ function find_operador_por_usuario(string $usuario): ?array
     return $stmt->fetch() ?: null;
 }
 
+function find_operador(int $id): ?array
+{
+    $stmt = db()->prepare('SELECT * FROM operadores WHERE id = :id');
+    $stmt->execute([':id' => $id]);
+    return $stmt->fetch() ?: null;
+}
+
 function create_operador(string $nombre, string $usuario, string $password, string $rol, int $ventanilla): int
 {
     if (!in_array($rol, ['operador', 'admin'], true)) {
