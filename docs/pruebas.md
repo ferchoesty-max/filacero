@@ -10,7 +10,7 @@ php tests/smoke.php
 
 ## 1. Pruebas automáticas (`tests/smoke.php`)
 
-Ejecución verificada sobre base temporal aislada (`7/7 pruebas OK`, código de salida `0`):
+Ejecución verificada sobre base temporal aislada (`12/12 pruebas OK`, código de salida `0`):
 
 | ID | Caso | Tipo | Estado | Notas |
 |---|---|---|---|---|
@@ -19,10 +19,15 @@ Ejecución verificada sobre base temporal aislada (`7/7 pruebas OK`, código de 
 | `T-06` | No emite turno de servicio inactivo o inexistente | Negativa | Aprobada | Rechaza servicio inexistente (`99999`) y servicio desactivado (`INS`) |
 | `T-07` | Llamar siguiente respeta el orden de llegada | Positiva | Aprobada | Llama `ASE-001` y `ASE-002` en orden; impide doble turno activo por operador |
 | `T-08` | Flujo `llamado` -> `en_atencion` -> `atendido` y bitácora | Positiva | Aprobada | Rechaza salto directo `llamado` -> `atendido` y valida 3 registros en `atenciones` |
+| `T-09` | No se puede regresar un turno atendido | Negativa | Aprobada | `ASE-001` atendido no puede pasar a `pendiente`, `llamado`, `en_atencion` ni `cancelado` |
+| `T-10` | Llamar siguiente nunca toma un cancelado o atendido | Positiva | Aprobada | Llama y cancela `BEC-001` con motivo; al volver a filtrar por Becas devuelve `null` |
 | `T-11` | Operar un turno inexistente se rechaza | Negativa | Aprobada | `cambiar_estado(99999, ...)` lanza `ReglaNegocioException` |
+| `T-12` | Un operador no puede mover el turno de otro | Negativa | Aprobada | `operador3` no puede atender, cerrar ni cancelar `ASE-002` de `operador2`; el admin no puede atenderlo, solo cancelarlo, y la bitácora registra al admin |
+| `T-13` | Cola vacía no genera error | Positiva | Aprobada | Con la cola vacía `llamar_siguiente()` devuelve `null` sin excepción |
+| `T-14` | Login incorrecto se rechaza y bloquea al quinto intento | Negativa | Aprobada | Contraseña mala y usuario inexistente no validan; bloquea al quinto fallo por máximo 60 s, se libera al pasar el tiempo y se limpia al entrar bien |
 | `T-15` | Prefijo repetido o inválido se rechaza | Negativa | Aprobada | Verifica `validate_servicio()` y restricciones `UNIQUE`/`CHECK` en SQLite |
 
-## 2. Pruebas manuales (Semana 2)
+## 2. Pruebas manuales
 
 Verificadas sobre servidor local PHP con base SQLite temporal sembrada (`scripts/init-db.php --demo`):
 
@@ -32,4 +37,5 @@ Verificadas sobre servidor local PHP con base SQLite temporal sembrada (`scripts
 | `M-02` | Como `admin`, crear el servicio `TIT` ("Titulación") en `servicios.php` | Aparece en el kiosco | `TIT` creado vía `POST /servicios.php` y mostrado en `/index.php` | [`docs/bocetos/prueba-m02-kiosco-tit.png`](bocetos/prueba-m02-kiosco-tit.png) | Aprobada |
 | `M-03` | Llamar -> iniciar atención -> marcar atendido desde `panel.php` | La pantalla pública (`pantalla.php`) cambia sola | `/pantalla-estado.php` reflejó `ASE-001` en `Ventanilla 1` al llamar y volvió a `Sin llamados por ahora` al marcar atendido | [`docs/bocetos/prueba-m03-pantalla-vivo.png`](bocetos/prueba-m03-pantalla-vivo.png) | Aprobada |
 | `M-04` (Negativa) | Intentar salto de estado no permitido (`llamado` -> `atendido` vía `POST /turno-accion.php`) | Mensaje de error, el estado no cambia | Mostró `"Transición no permitida: no se puede pasar de 'llamado' a 'atendido'."` y `ASE-001` permaneció en `llamado` | Respuesta HTTP y `/pantalla-estado.php` verificados | Aprobada |
-| `M-05` (Negativa) | Iniciar sesión en `login.php` con contraseña incorrecta *(bloqueo de 60 s tras 5 intentos en HU-11, Semana 3)* | Muestra `Usuario o contraseña incorrectos` y bloquea acceso a `panel.php` | Mostró el error genérico y `/panel.php` redirigió al login | [`docs/bocetos/login-error.png`](bocetos/login-error.png) | Aprobada |
+| `M-05` (Negativa) | Iniciar sesión en `login.php` con contraseña incorrecta 5 veces seguidas y después con la correcta | Del 1.º al 4.º intento muestra `Usuario o contraseña incorrectos`; al 5.º muestra `Demasiados intentos. Espera N segundos` y no deja entrar ni con la contraseña correcta hasta que pasen 60 s | Intentos 1 a 4 con el error genérico; el 5.º mostró `Demasiados intentos. Espera 60 segundos.`; con la contraseña correcta siguió bloqueado y, pasado el minuto, entró a `panel.php` | [`docs/bocetos/login-error.png`](bocetos/login-error.png), [`docs/bocetos/prueba-m05-login-bloqueado.png`](bocetos/prueba-m05-login-bloqueado.png) | Aprobada |
+| `M-06` (Negativa) | Iniciar sesión como `operador2` y abrir `/servicios.php` escribiendo la dirección | Página `403` y el enlace "Servicios" no aparece en su menú | Mostró `403 · No tienes permiso para entrar aquí`; `servicio-editar.php?id=1` y el POST a `servicio-estado.php` también respondieron `403` | [`docs/bocetos/prueba-m06-operador-403.png`](bocetos/prueba-m06-operador-403.png) | Aprobada |
