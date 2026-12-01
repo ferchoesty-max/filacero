@@ -10,12 +10,15 @@ php tests/smoke.php
 
 ## 1. Pruebas automáticas (`tests/smoke.php`)
 
-Ejecución verificada sobre base temporal aislada (`12/12 pruebas OK`, código de salida `0`):
+Ejecución verificada sobre base temporal aislada (`15/15 pruebas OK`, código de salida `0`):
 
 | ID | Caso | Tipo | Estado | Notas |
 |---|---|---|---|---|
 | `T-01` | Emitir turno genera `ASE-001` en `pendiente` | Positiva | Aprobada | Verifica folio `ASE-001`, consecutivo `1` y consulta `find_turno()` |
+| `T-02` | 30 turnos seguidos generan 30 folios distintos | Positiva | Aprobada | Después de `ASE-001` emite 30 turnos: 30 folios distintos, de `ASE-002` a `ASE-031` |
 | `T-03` | Cada servicio tiene su propia serie | Positiva | Aprobada | Verifica `ASE-002`, `CON-001` y orden de llegada en `cola_pendiente()` |
+| `T-04` | La numeración se reinicia al día siguiente | Positiva | Aprobada | `ASE-002` a las 23:59:59 y `ASE-001` a las 00:00:00 del día siguiente, usando `$momento` |
+| `T-05` | La base rechaza folios duplicados y reutilizar un prefijo no choca | Negativa | Aprobada | Inserta directo en la base y verifica el error de cada `UNIQUE`; al reutilizar el prefijo `ASE` el mismo día sigue con `ASE-004` y `ASE-005` (`INC-05`) |
 | `T-06` | No emite turno de servicio inactivo o inexistente | Negativa | Aprobada | Rechaza servicio inexistente (`99999`) y servicio desactivado (`INS`) |
 | `T-07` | Llamar siguiente respeta el orden de llegada | Positiva | Aprobada | Llama `ASE-001` y `ASE-002` en orden; impide doble turno activo por operador |
 | `T-08` | Flujo `llamado` -> `en_atencion` -> `atendido` y bitácora | Positiva | Aprobada | Rechaza salto directo `llamado` -> `atendido` y valida 3 registros en `atenciones` |

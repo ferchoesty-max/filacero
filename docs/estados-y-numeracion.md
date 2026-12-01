@@ -30,6 +30,7 @@ $folio = sprintf('%s-%03d', $servicio['prefijo'], $consecutivo); // ASE-001
 ### 1.3 Cálculo del consecutivo
 
 El siguiente número se calcula con el mayor consecutivo de la serie más uno.
+Si ese folio ya se usó ese día, se avanza al siguiente libre (ver 1.4).
 Si la serie todavía no tiene turnos, `COALESCE` regresa 0 y el primero es 1.
 
 ```sql
@@ -50,7 +51,7 @@ Si no se manda, se usa la hora actual. Sirve para probar el reinicio de la serie
 |---|---|---|
 | `UNIQUE(servicio_id, fecha, consecutivo)` y `UNIQUE(fecha, folio)`: la base rechaza cualquier duplicado | `database/schema.sql` | Implementada (HU-01) |
 | Lectura del `MAX` e `INSERT` dentro de una transacción `BEGIN IMMEDIATE` con `with_write_lock()`, para que dos personas que piden turno al mismo tiempo no lean el mismo número | `src/db.php` · `src/turnos.php` | Implementada (HU-07) |
-| Si el folio calculado ya existe ese día (por ejemplo, porque un servicio tomó el prefijo que antes tenía otro), se muestra "No se pudo generar el folio … porque ya se usó hoy" y no se guarda nada | `src/turnos.php` | Implementada (HU-07) |
+| Si el folio calculado ya existe ese día (por ejemplo, porque un servicio tomó el prefijo que antes tenía otro), se avanza al siguiente número libre dentro de la misma transacción. La serie puede tener saltos en ese caso | `src/turnos.php` | Implementada (HU-12) |
 
 Con `BEGIN IMMEDIATE`, la segunda petición espera (hasta 3 s, `busy_timeout`) a que la primera haga `COMMIT`.
 Si algo falla dentro del bloque, se hace `ROLLBACK` y no queda ningún turno a medias.

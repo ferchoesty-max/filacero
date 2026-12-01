@@ -36,7 +36,8 @@ require dirname(__DIR__) . '/src/views/header.php';
 
   <?php if ($servicios === []): ?>
     <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-8 text-center">
-      <p class="text-slate-500 font-medium">No hay servicios disponibles por el momento.</p>
+      <p class="text-lg font-bold text-slate-700">No hay servicios disponibles</p>
+      <p class="text-slate-500 mt-2">Por el momento no se pueden tomar turnos. Intenta más tarde o pregunta al personal.</p>
     </div>
   <?php else: ?>
     <section class="grid sm:grid-cols-2 lg:grid-cols-3 gap-5">
@@ -49,7 +50,7 @@ require dirname(__DIR__) . '/src/views/header.php';
             <h2 class="text-xl font-bold text-slate-800"><?= e($servicio['nombre']) ?></h2>
             <p class="text-slate-500 text-sm mt-2"><?= e($servicio['descripcion']) ?></p>
           </div>
-          <form method="post" action="index.php">
+          <form method="post" action="index.php" data-confirm="¿Quieres tomar un turno para <?= e($servicio['nombre']) ?>?">
             <?= csrf_field() ?>
             <input type="hidden" name="servicio_id" value="<?= e($servicio['id']) ?>">
             <button type="submit" class="w-full bg-indigo-600 hover:bg-indigo-700 text-white font-semibold px-4 py-2.5 rounded-xl transition">
@@ -61,4 +62,5 @@ require dirname(__DIR__) . '/src/views/header.php';
     </section>
   <?php endif; ?>
 </main>
+<script src="assets/js/app.js"></script>
 <?php require dirname(__DIR__) . '/src/views/footer.php'; ?>

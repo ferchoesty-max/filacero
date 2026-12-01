@@ -297,6 +297,78 @@ prueba('T-13', 'Cola vacía no genera error', static function () use ($operadore
     check($resultado === null, 'llamar_siguiente() debe devolver null cuando la cola está vacía.');
 });
 
+prueba('T-02', '30 turnos seguidos generan 30 folios distintos', static function () use ($serviciosIds): void {
+    $momento = '2090-01-10 09:00:00';
+    $primero = emitir_turno($serviciosIds['ASE'], $momento);
+    check($primero['folio'] === 'ASE-001', 'El primer turno del día debe ser ASE-001.');
+
+    $folios = [];
+    for ($i = 0; $i < 30; $i++) {
+        $folios[] = emitir_turno($serviciosIds['ASE'], $momento)['folio'];
+    }
+    check(count(array_unique($folios)) === 30, 'Los 30 folios deben ser distintos.');
+    check($folios[0] === 'ASE-002', 'El primero de los 30 debe ser ASE-002.');
+    check($folios[29] === 'ASE-031', 'El último de los 30 debe ser ASE-031.');
+});
+
+prueba('T-04', 'La numeración se reinicia al día siguiente', static function () use ($serviciosIds): void {
+    $aseId = $serviciosIds['ASE'];
+    emitir_turno($aseId, '2090-02-10 23:59:59');
+    $ultimo = emitir_turno($aseId, '2090-02-10 23:59:59');
+    check($ultimo['folio'] === 'ASE-002', 'El último turno del día debe ser ASE-002.');
+
+    $siguiente = emitir_turno($aseId, '2090-02-11 00:00:00');
+    check($siguiente['folio'] === 'ASE-001', 'El primer turno del día siguiente debe ser ASE-001.');
+    check($siguiente['fecha'] === '2090-02-11', 'El turno debe quedar con la fecha del día siguiente.');
+    check((int) $siguiente['consecutivo'] === 1, 'El consecutivo debe reiniciar en 1.');
+});
+
+prueba('T-05', 'La base rechaza folios duplicados y reutilizar un prefijo no choca', static function () use ($serviciosIds): void {
+    $aseId = $serviciosIds['ASE'];
+    $conId = $serviciosIds['CON'];
+    $momento = '2090-03-10 09:00:00';
+    emitir_turno($aseId, $momento);
+
+    $insertar = static function (int $servicioId, int $consecutivo, string $folio): string {
+        $stmt = db()->prepare(
+            'INSERT INTO turnos(servicio_id, fecha, consecutivo, folio, estado, creado_en)
+             VALUES(?, ?, ?, ?, ?, ?)'
+        );
+        try {
+            $stmt->execute([$servicioId, '2090-03-10', $consecutivo, $folio, 'pendiente', '2090-03-10 09:00:00']);
+        } catch (PDOException $ex) {
+            return $ex->getMessage();
+        }
+        return '';
+    };
+    check(
+        str_contains($insertar($conId, 99, 'ASE-001'), 'UNIQUE constraint failed: turnos.fecha, turnos.folio'),
+        'La base debe rechazar un folio repetido el mismo día.'
+    );
+    check(
+        str_contains($insertar($aseId, 1, 'ASE-099'), 'UNIQUE constraint failed: turnos.servicio_id, turnos.fecha, turnos.consecutivo'),
+        'La base debe rechazar un consecutivo repetido del mismo servicio y día.'
+    );
+
+    $momento = '2090-03-11 09:00:00';
+    for ($i = 0; $i < 3; $i++) {
+        emitir_turno($aseId, $momento);
+    }
+    $cambiar = db()->prepare('UPDATE servicios SET prefijo = ? WHERE id = ?');
+    $cambiar->execute(['TMP', $aseId]);
+    try {
+        $cambiar->execute(['ASE', $conId]);
+        $folios = [
+            emitir_turno($conId, $momento)['folio'],
+            emitir_turno($conId, $momento)['folio'],
+        ];
+        check($folios === ['ASE-004', 'ASE-005'], 'Al reutilizar un prefijo se debe avanzar al siguiente folio libre.');
+    } finally {
+        $cambiar->execute(['CON', $conId]);
+        $cambiar->execute(['ASE', $aseId]);
+    }
+});
+
 prueba('T-14', 'Login incorrecto se rechaza y bloquea al quinto intento', static function (): void {
     $_SESSION = [];
 
