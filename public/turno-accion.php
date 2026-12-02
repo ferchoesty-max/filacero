@@ -30,8 +30,10 @@ try {
         $motivo = null;
         if ($accion === 'cancelado') {
             $motivoRaw = isset($_POST['motivo']) && is_string($_POST['motivo']) ? trim($_POST['motivo']) : '';
-            $longitud = function_exists('mb_strlen') ? mb_strlen($motivoRaw, 'UTF-8') : strlen($motivoRaw);
-            if ($longitud > 120) {
+            $longitudValida = function_exists('mb_strlen')
+                ? mb_strlen($motivoRaw, 'UTF-8') <= 120
+                : preg_match('/\A.{0,120}\z/us', $motivoRaw) === 1;
+            if (!$longitudValida) {
                 throw new ReglaNegocioException('El motivo de cancelación no puede exceder 120 caracteres.');
             }
             $motivo = $motivoRaw !== '' ? $motivoRaw : null;
