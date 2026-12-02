@@ -10,7 +10,7 @@ php tests/smoke.php
 
 ## 1. Pruebas automáticas (`tests/smoke.php`)
 
-Ejecución verificada sobre base temporal aislada (`15/15 pruebas OK`, código de salida `0`):
+Ejecución verificada sobre base temporal aislada (`16/16 pruebas OK`, código de salida `0`):
 
 | ID | Caso | Tipo | Estado | Notas |
 |---|---|---|---|---|
@@ -29,6 +29,7 @@ Ejecución verificada sobre base temporal aislada (`15/15 pruebas OK`, código d
 | `T-13` | Cola vacía no genera error | Positiva | Aprobada | Con la cola vacía `llamar_siguiente()` devuelve `null` sin excepción |
 | `T-14` | Login incorrecto se rechaza y bloquea al quinto intento | Negativa | Aprobada | Contraseña mala y usuario inexistente no validan; bloquea al quinto fallo por máximo 60 s, se libera al pasar el tiempo y se limpia al entrar bien |
 | `T-15` | Prefijo repetido o inválido se rechaza | Negativa | Aprobada | Verifica `validate_servicio()` y restricciones `UNIQUE`/`CHECK` en SQLite |
+| `T-16` | Métricas del día: conteos, promedios, día vacío y fecha inválida | Positiva | Aprobada | Verifica emitidos, en espera, en curso, atendidos, cancelados, promedios con `julianday()`, motivo de cancelación, día vacío, `fecha_valida()` y `duracion_legible()` |
 
 ## 2. Pruebas manuales
 
@@ -42,3 +43,5 @@ Verificadas sobre servidor local PHP con base SQLite temporal sembrada (`scripts
 | `M-04` (Negativa) | Intentar salto de estado no permitido (`llamado` -> `atendido` vía `POST /turno-accion.php`) | Mensaje de error, el estado no cambia | Mostró `"Transición no permitida: no se puede pasar de 'llamado' a 'atendido'."` y `ASE-001` permaneció en `llamado` | Respuesta HTTP y `/pantalla-estado.php` verificados | Aprobada |
 | `M-05` (Negativa) | Iniciar sesión en `login.php` con contraseña incorrecta 5 veces seguidas y después con la correcta | Del 1.º al 4.º intento muestra `Usuario o contraseña incorrectos`; al 5.º muestra `Demasiados intentos. Espera N segundos` y no deja entrar ni con la contraseña correcta hasta que pasen 60 s | Intentos 1 a 4 con el error genérico; el 5.º mostró `Demasiados intentos. Espera 60 segundos.`; con la contraseña correcta siguió bloqueado y, pasado el minuto, entró a `panel.php` | [`docs/bocetos/login-error.png`](bocetos/login-error.png), [`docs/bocetos/prueba-m05-login-bloqueado.png`](bocetos/prueba-m05-login-bloqueado.png) | Aprobada |
 | `M-06` (Negativa) | Iniciar sesión como `operador2` y abrir `/servicios.php` escribiendo la dirección | Página `403` y el enlace "Servicios" no aparece en su menú | Mostró `403 · No tienes permiso para entrar aquí`; `servicio-editar.php?id=1` y el POST a `servicio-estado.php` también respondieron `403` | [`docs/bocetos/prueba-m06-operador-403.png`](bocetos/prueba-m06-operador-403.png) | Aprobada |
+| `M-07` (Negativa) | Con la cola de turnos vacía, iniciar sesión en `panel.php` y pulsar **Llamar siguiente** | Aviso informativo sin tronar ni generar error | Mostró `"No hay turnos en espera. La cola está vacía."` en `/panel.php` manteniendo `0 en fila` | [`docs/bocetos/prueba-m07-cola-vacia.png`](bocetos/prueba-m07-cola-vacia.png) | Aprobada |
+| `M-08` (Negativa) | Abrir el kiosco (`/index.php`), desactivar el servicio `INS` y enviar el formulario ya abierto de `INS` | Mensaje de error claro y sin emitir turno | Redirigió a `/index.php` con `"Ese servicio no está disponible en este momento."` y la BD conservó `0` turnos emitidos | [`docs/bocetos/prueba-m08-servicio-inactivo.png`](bocetos/prueba-m08-servicio-inactivo.png) | Aprobada |
