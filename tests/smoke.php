@@ -426,6 +426,75 @@ prueba('T-15', 'Prefijo repetido o inválido se rechaza', static function (): vo
     );
 });
 
+prueba('T-16', 'Métricas del día: conteos, promedios, día vacío y fecha inválida', static function (): void {
+    $pdo = db();
+    $servicioId = (int) $pdo->query('SELECT id FROM servicios WHERE activo = 1 ORDER BY id LIMIT 1')->fetchColumn();
+    $dia = '2030-03-10';
+
+    $ids = [];
+    foreach (['09:00:00', '09:00:10', '09:00:20', '09:00:30', '09:00:40'] as $hora) {
+        $ids[] = (int) emitir_turno($servicioId, "{$dia} {$hora}")['id'];
+    }
+    [$a, $b, $c, $d, $f] = $ids;
+
+    $fijar = $pdo->prepare(
+        'UPDATE turnos
+            SET estado = :estado, llamado_en = :llamado, atencion_en = :atencion,
+                cerrado_en = :cerrado, motivo_cancelacion = :motivo
+          WHERE id = :id'
+    );
+    $poner = static function (int $id, string $estado, ?string $ll, ?string $at, ?string $ce, ?string $mo) use ($fijar): void {
+        $fijar->execute([
+            ':estado' => $estado, ':llamado' => $ll, ':atencion' => $at,
+            ':cerrado' => $ce, ':motivo' => $mo, ':id' => $id,
+        ]);
+    };
+
+    // A: espera 60 s, atención 120 s
+    $poner($a, 'atendido', "{$dia} 09:01:00", "{$dia} 09:01:30", "{$dia} 09:03:30", null);
+    // B: espera 120 s, atención 30 s
+    $poner($b, 'atendido', "{$dia} 09:02:10", "{$dia} 09:02:20", "{$dia} 09:02:50", null);
+    // C: cancelado con motivo, espera 180 s
+    $poner($c, 'cancelado', "{$dia} 09:03:20", null, "{$dia} 09:05:00", 'No se presentó');
+    // D: se queda pendiente
+    // F: llamado, espera 200 s
+    $poner($f, 'llamado', "{$dia} 09:04:00", null, null, null);
+
+    $m = metricas_del_dia($dia);
+    check($m['fecha'] === $dia, 'La fecha devuelta debe ser la consultada.');
+    check($m['emitidos'] === 5, "Emitidos debe ser 5, fue {$m['emitidos']}.");
+    check($m['en_espera'] === 1, "En espera debe ser 1, fue {$m['en_espera']}.");
+    check($m['en_curso'] === 1, "En curso debe ser 1, fue {$m['en_curso']}.");
+    check($m['atendidos'] === 2, "Atendidos debe ser 2, fue {$m['atendidos']}.");
+    check($m['cancelados'] === 1, "Cancelados debe ser 1, fue {$m['cancelados']}.");
+    check(
+        $m['en_espera'] + $m['en_curso'] + $m['atendidos'] + $m['cancelados'] === $m['emitidos'],
+        'Los conteos por estado deben sumar los emitidos.'
+    );
+    check($m['espera_promedio'] === 140, 'Espera promedio debe ser 140 s, fue ' . var_export($m['espera_promedio'], true) . '.');
+    check($m['atencion_promedio'] === 75, 'Atención promedio debe ser 75 s, fue ' . var_export($m['atencion_promedio'], true) . '.');
+    check(count($m['motivos']) === 1, 'Debe listarse 1 cancelación.');
+    check($m['motivos'][0]['motivo_cancelacion'] === 'No se presentó', 'Debe recuperarse el motivo de cancelación.');
+
+    $vacio = metricas_del_dia('2030-03-11');
+    check(
+        $vacio['emitidos'] === 0 && $vacio['en_espera'] === 0 && $vacio['atendidos'] === 0 && $vacio['cancelados'] === 0,
+        'Un día sin turnos debe tener todos los conteos en 0.'
+    );
+    check($vacio['espera_promedio'] === null && $vacio['atencion_promedio'] === null, 'Un día sin turnos debe tener promedios null.');
+    check($vacio['motivos'] === [], 'Un día sin turnos no debe tener motivos.');
+
+    check(fecha_valida('2026-12-01'), 'Debe aceptar una fecha válida.');
+    check(fecha_valida('2028-02-29'), 'Debe aceptar el 29 de febrero de un año bisiesto.');
+    foreach (['2026-02-31', '2026-13-01', 'hola', '', '01-12-2026', '2026-1-5'] as $mala) {
+        check(!fecha_valida($mala), "Debe rechazar la fecha '{$mala}'.");
+    }
+
+    check(duracion_legible(null) === '—', 'Sin dato debe mostrarse como —.');
+    check(duracion_legible(45) === '45 s', '45 segundos mal formateado.');
+    check(duracion_legible(200) === '3 min 20 s', '200 segundos mal formateado.');
+});
+
 $total = $pasadas + $fallidas;
 echo "\nResumen: {$pasadas}/{$total} pruebas OK (base temporal limpia)\n";
 exit($fallidas === 0 ? 0 : 1);
