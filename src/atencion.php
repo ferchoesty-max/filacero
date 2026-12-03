@@ -158,9 +158,11 @@ function cambiar_estado(int $turnoId, string $nuevoEstado, int $operadorId, ?str
     if ($nuevoEstado === 'cancelado' && $motivo !== null) {
         $recortado = trim($motivo);
         if ($recortado !== '') {
-            $motivoLimpio = function_exists('mb_substr')
-                ? mb_substr($recortado, 0, 120, 'UTF-8')
-                : substr($recortado, 0, 120);
+            if (function_exists('mb_substr')) {
+                $motivoLimpio = mb_substr($recortado, 0, 120, 'UTF-8');
+            } else {
+                $motivoLimpio = preg_replace('/\A(.{0,120}).*\z/us', '$1', $recortado) ?? substr($recortado, 0, 120);
+            }
         }
     }
 

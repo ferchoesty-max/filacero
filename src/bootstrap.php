@@ -12,6 +12,10 @@ if (PHP_SAPI !== 'cli' && session_status() === PHP_SESSION_NONE) {
     session_start();
 }
 
+if (PHP_SAPI !== 'cli' && !headers_sent()) {
+    header('X-Frame-Options: DENY');
+}
+
 require_once __DIR__ . '/functions.php';
 require_once __DIR__ . '/db.php';
 require_once __DIR__ . '/auth.php';
